@@ -1,6 +1,6 @@
 # Talon infra - current status
 
-_Last updated: 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
+_Last updated: 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy). Before that 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
 Account IDs, instance ID, and IPs are in `CURRENT_STATUS.local.md`
 (gitignored). Architecture doc: `docs/talon-architecture-summary-v8.docx`
 (local, gitignored; 2026-11-05, describes the system as built, with where
@@ -116,8 +116,8 @@ Deployed (PR #66, no migration): **UI pass and admin budget panel.**
   control (to rethink with "teaching mode"); no "Admins' own budgets"
   line on Overview yet.
 
-Open items from 2026-11-24 (Entra unexpected user, WAF blocking, GuardDuty
-and the rest) are unchanged: see the list below.
+Open items from 2026-11-24: see the list below (updated 2026-11-30:
+Entra item resolved, WAF findings added).
 
 ## Latest (2026-11-24)
 
@@ -139,19 +139,29 @@ Servers ran `main` at `d6888e4` (PRs #45 to #57). Done that day:
 
 Open:
 
-1. **Entra: an unexpected user got in.** On 2026-11-25 02:30 UTC a
-   Microsoft sign-in for a user who should not have access created a
-   student account (`entra_auto_create = "student"`). Microsoft issued her
-   a token, so either "Assignment required?" is off on the Enterprise app
-   or she is in an assigned group. Asked IT to check (Properties, Users
-   and groups, sign-in logs). Options: `entra_auto_create = "off"` until
-   IT confirms (needs a deploy: the servers cache the setting); then an
-   app role (e.g. `Talon.User`) that Talon requires in the `roles` claim
-   (planned setting `ENTRA_REQUIRED_ROLE`). Her account: delete or disable
-   in Admin -> Users.
+1. ~~**Entra: an unexpected user got in.**~~ _Resolved 2026-11-30._ The
+   2026-11-25 sign-in that created a student account was someone the
+   owner knows, and the account was kept on purpose. Since then LCPS
+   limits the Talon app to an assigned access list (see "Entra ID
+   sign-in" under "Next up", item 9), so `entra_auto_create = "student"`
+   stays. Still worth one test: a tenant account that is not on the list
+   should get Microsoft's "not assigned" error (`AADSTS50105`) and never
+   reach Talon. The `ENTRA_REQUIRED_ROLE` app role is no longer needed
+   for this.
 2. **WAF**: SQLi and rate rules still count only (`waf_new_rules_block =
    false`); zero matches before opening. Read the counts after 3-5 school
-   days of public traffic, then decide on blocking.
+   days of real users (scanners test the block rules; only real use shows
+   false positives), then decide on blocking. Counts 2026-11-24 to 11-30:
+   rate rules none; `SQLi_QueryArguments` matched 2 of about 29
+   `GET /api/auth/entra/callback` requests, both the owner's own sign-ins
+   (a false positive, probably the long random `code`; query strings are
+   redacted in the WAF log). Blocking as is would refuse some Microsoft
+   sign-ins: exclude that rule for the callback path in `waf.tf` first.
+   The callback only passes the code to Microsoft, never to SQL. Also
+   2026-11-30: scanner bursts (`.php`, `.env` probes) twice set off the
+   blocked-requests alarm; all blocked or answered with the app page,
+   nothing reached. Students' job submissions and roster imports are
+   the next likely false positives to watch.
 3. **GuardDuty**: owner to decide (Terraform switch `enable_guardduty`).
 4. Route 53 Resolver query logging for job subnets (not done).
 5. Entra client secret: get its expiry date from IT; the value was seen
@@ -683,9 +693,15 @@ toward two servers)
 
 **Was blocked on others** (9 and 10 done; 11 still waiting)
 
-9. ~~**Entra ID sign-in**~~ - _live since 2026-11-24 (see "Latest" above; an
-   unexpected user got in, assignment enforcement unconfirmed)._ LCPS IT made the App Registration (tenant ID, client ID,
-   secret) and limits sign-in to an assigned list of users. "Sign in with
+9. ~~**Entra ID sign-in**~~ - _live since 2026-11-24 (see "Latest" above);
+   access limited to an assigned list since 2026-11-30._ LCPS IT made the App Registration (tenant ID, client ID,
+   secret) and limits sign-in to an assigned list of users. **The list is
+   managed at the school**, not by a ticket to IT: a software toggle at
+   school level selects the students, the selection goes to LCPS IT, and
+   a script there updates the app's access list overnight. So a newly
+   added student can sign in the next day, and someone removed keeps
+   access until the next run. Whether staff (admins, teachers) must also
+   be on the list is to confirm with a Microsoft sign-in. "Sign in with
    Microsoft" on the login page: OIDC authorization code + PKCE as a
    confidential client (`backend/src/auth/entra.js`; ID token verified with
    Node's crypto, no new dependency). Matching (`services/entraSignIn.js`):
