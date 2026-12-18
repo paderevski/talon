@@ -1,5 +1,5 @@
 import { withTransaction } from "../db/pool.js";
-import { setRoles } from "./management.js";
+import { ManagementError, setRoles } from "./management.js";
 
 // Matches a verified Microsoft sign-in (auth/entra.js) to a Talon user, in
 // one transaction:
@@ -10,7 +10,9 @@ import { setRoles } from "./management.js";
 //      that address gets the Microsoft account linked (first sign-in of a
 //      student an admin created or imported). Only plain students are
 //      linked this way: a user with any other role (teacher, admin) or no
-//      role is refused with link-by-admin, and an admin links them with
+//      role is refused with link-by-admin: the request is kept in
+//      entra_link_requests (Microsoft id, verified email, name) and an admin
+//      links it under Not in a class (linkEntraRequest), or with
 //      scripts/db-link-entra.mjs. A user already linked to a Microsoft
 //      account is not re-linked (an address can move to another person;
 //      the database also allows one Microsoft account per user); two users
@@ -32,6 +34,18 @@ export class EntraSignInError extends Error {
 const domainOf = (email) => email.slice(email.lastIndexOf("@") + 1);
 
 export async function signInWithEntra({ oid, email, name }, policy = {}, { pool } = {}) {
+  const result = await matchEntraSignIn({ oid, email, name }, policy, { pool });
+  if (result.waitingFor) {
+    // Committed with the request; the person is told an admin must link it.
+    throw new EntraSignInError(
+      "link-by-admin",
+      `the matching Talon user has roles [${result.roles.join(", ")}]; only students are linked automatically`,
+    );
+  }
+  return result;
+}
+
+async function matchEntraSignIn({ oid, email, name }, policy, { pool }) {
   const { autoCreate = true, emailDomains = [] } = policy;
   if (!oid) {
     throw new EntraSignInError("failed", "no Microsoft object id");
@@ -88,10 +102,15 @@ export async function signInWithEntra({ oid, email, name }, policy = {}, { pool 
           throw new EntraSignInError("disabled", "the matching Talon account is disabled");
         }
         if (!(match.roles.length === 1 && match.roles[0] === "student")) {
-          throw new EntraSignInError(
-            "link-by-admin",
-            `the matching Talon user has roles [${match.roles.join(", ")}]; only students are linked automatically`,
+          // Not linked: kept for an admin to confirm (Not in a class).
+          await client.query(
+            `INSERT INTO entra_link_requests (oid, user_id, email, name)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (oid) DO UPDATE SET user_id = EXCLUDED.user_id, email = EXCLUDED.email,
+               name = EXCLUDED.name, attempts = entra_link_requests.attempts + 1, last_seen_at = now()`,
+            [oid, match.id, email, name || null],
           );
+          return { waitingFor: match.id, roles: match.roles };
         }
         userId = match.id;
         outcome = "linked";
@@ -129,4 +148,66 @@ export async function signInWithEntra({ oid, email, name }, policy = {}, { pool 
     }
     throw error;
   }
+}
+
+// ---- Admin: Microsoft sign-ins waiting to be linked -----------------------
+
+// Requests whose account is still unlinked and whose Microsoft account is not
+// linked elsewhere (the script may have linked either meanwhile), newest first.
+export async function listEntraLinkRequests({ pool } = {}) {
+  const run = async (client) => (await client.query(
+    `SELECT q.oid, q.email, q.name, q.attempts, q.first_seen_at, q.last_seen_at,
+            u.id AS user_id, u.username, u.display_name, u.status,
+            ARRAY(SELECT r.role::text FROM user_roles r WHERE r.user_id = u.id ORDER BY r.role) AS roles
+     FROM entra_link_requests q JOIN users u ON u.id = q.user_id
+     WHERE NOT EXISTS (SELECT 1 FROM user_identities i WHERE i.provider = 'entra' AND (i.user_id = q.user_id OR i.subject = q.oid))
+     ORDER BY q.last_seen_at DESC`,
+  )).rows;
+  const rows = pool ? await run(pool) : await withTransaction(run);
+  return rows.map((row) => ({
+    oid: row.oid,
+    email: row.email,
+    name: row.name,
+    attempts: row.attempts,
+    firstSeenAt: row.first_seen_at,
+    lastSeenAt: row.last_seen_at,
+    user: { id: row.user_id, username: row.username, fullName: row.display_name, status: row.status, roles: row.roles },
+  }));
+}
+
+// Links the request's Microsoft account to the Talon account it matched, then
+// drops every request for that account. Returns { username, oid }.
+export async function linkEntraRequest(oid) {
+  return withTransaction(async (client) => {
+    const found = await client.query(
+      `SELECT q.user_id, u.username FROM entra_link_requests q JOIN users u ON u.id = q.user_id
+       WHERE q.oid = $1 FOR UPDATE OF q, u`,
+      [oid],
+    );
+    if (!found.rows.length) {
+      throw new ManagementError("No such sign-in request (already linked or dismissed?)", 404);
+    }
+    const { user_id: userId, username } = found.rows[0];
+    const existing = await client.query(
+      "SELECT u.username, i.user_id FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider = 'entra' AND (i.user_id = $1 OR i.subject = $2)",
+      [userId, oid],
+    );
+    if (existing.rows.length) {
+      throw new ManagementError(
+        existing.rows[0].user_id === userId
+          ? `${username} is already linked to a Microsoft account`
+          : `That Microsoft account is already linked to ${existing.rows[0].username}`,
+        409,
+      );
+    }
+    await client.query("INSERT INTO user_identities (user_id, provider, subject) VALUES ($1, 'entra', $2)", [userId, oid]);
+    await client.query("DELETE FROM entra_link_requests WHERE user_id = $1 OR oid = $2", [userId, oid]);
+    return { username, oid };
+  });
+}
+
+// Dismisses a request (not this person, or not wanted). Returns whether it existed.
+export async function dismissEntraLinkRequest(oid) {
+  const { rowCount } = await withTransaction((client) => client.query("DELETE FROM entra_link_requests WHERE oid = $1", [oid]));
+  return rowCount > 0;
 }

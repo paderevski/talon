@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { assignAdminStudents } from "../api/client";
+import { assignAdminStudents, dismissAdminSignInRequest, linkAdminSignInRequest } from "../api/client";
 import { formatClassName, formatDollars } from "../utils/format";
 import Person from "./Person";
 
@@ -23,7 +23,112 @@ const signInLabel = (user) => {
 
 const dateText = (value) => (value ? new Date(value).toLocaleDateString() : "never");
 
-export default function AdminUnassignedPanel({ users, classes, onChanged }) {
+const dateTimeText = (value) =>
+  value ? new Date(value).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
+// Microsoft sign-ins that matched a teacher's or admin's account by verified
+// email. Those accounts are never linked automatically (an address can pass
+// to someone else); the person sees a waiting message until an admin links
+// the request here, after checking the Microsoft name and email are theirs.
+function WaitingSignIns({ requests, onChanged }) {
+  const [busyOid, setBusyOid] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function act(request, action) {
+    setBusyOid(request.oid);
+    setMessage("");
+    setError("");
+    try {
+      if (action === "link") {
+        await linkAdminSignInRequest(request.oid);
+        setMessage(`Linked ${request.user.fullName}'s Microsoft account. They can sign in now.`);
+      } else {
+        await dismissAdminSignInRequest(request.oid);
+        setMessage(`Dismissed the sign-in from ${request.email}.`);
+      }
+      onChanged();
+    } catch (nextError) {
+      setError(nextError.message || "Request failed");
+    } finally {
+      setBusyOid("");
+    }
+  }
+
+  return (
+    <section className="panel admin-section" id="admin-waiting-sign-ins">
+      <div className="panel-head">
+        <h2 className="panel-title">
+          Waiting for an admin
+          <span className="panel-count">{requests.length}</span>
+        </h2>
+      </div>
+      <p className="form-hint">
+        These people signed in with Microsoft, and their verified email matches a staff account, which is never
+        linked automatically. Link only if the Microsoft name and email are that person; they can then sign in.
+      </p>
+      {message ? <div className="notice-ok">{message}</div> : null}
+      {error ? <div className="repo-error">{error}</div> : null}
+      <div className="table-card table-scroll-region">
+        <table>
+          <thead>
+            <tr>
+              <th>Signed in with Microsoft as</th>
+              <th>Talon account</th>
+              <th>Tried</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {requests.map((request) => (
+              <tr key={request.oid}>
+                <td>
+                  {request.name || "(no name)"}
+                  <div className="form-hint mono-sm">{request.email}</div>
+                </td>
+                <td>
+                  <Person user={request.user}>
+                    {request.user.fullName}
+                    <div className="form-hint mono-sm">
+                      {request.user.username} · {request.user.roles.join(", ") || "no role"}
+                      {request.user.status === "active" ? "" : ` · ${request.user.status}`}
+                    </div>
+                  </Person>
+                </td>
+                <td>
+                  {request.attempts === 1 ? "once" : `${request.attempts} times`}
+                  <div className="form-hint">last {dateTimeText(request.lastSeenAt)}</div>
+                </td>
+                <td className="cell-actions">
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={Boolean(busyOid)}
+                      onClick={() => act(request, "link")}
+                    >
+                      Link
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={Boolean(busyOid)}
+                      onClick={() => act(request, "dismiss")}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export default function AdminUnassignedPanel({ users, classes, linkRequests = [], onChanged }) {
   const [selected, setSelected] = useState(() => new Set());
   const [classId, setClassId] = useState("");
   const [budget, setBudget] = useState("");
@@ -83,6 +188,8 @@ export default function AdminUnassignedPanel({ users, classes, onChanged }) {
   }
 
   return (
+    <>
+    {linkRequests.length ? <WaitingSignIns requests={linkRequests} onChanged={onChanged} /> : null}
     <section className="panel admin-section" id="admin-unassigned">
       <div className="panel-head">
         <h2 className="panel-title">
@@ -198,5 +305,6 @@ export default function AdminUnassignedPanel({ users, classes, onChanged }) {
         </>
       )}
     </section>
+    </>
   );
 }

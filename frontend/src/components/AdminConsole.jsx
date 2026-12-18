@@ -18,6 +18,8 @@ export default function AdminConsole({ authUser, view, sub, onCounts }) {
   const [users, setUsers] = useState([]);
   // Microsoft sign-in is set up, so only admins get a Talon password.
   const [passwordsAdminOnly, setPasswordsAdminOnly] = useState(false);
+  // Microsoft sign-ins that matched a staff account, waiting for an admin.
+  const [linkRequests, setLinkRequests] = useState([]);
   const [classes, setClasses] = useState([]);
   // The School account's balance: the most an admin control can add.
   const [schoolBalance, setSchoolBalance] = useState(null);
@@ -35,11 +37,13 @@ export default function AdminConsole({ authUser, view, sub, onCounts }) {
           const nextClasses = classesResponse.classes || [];
           setUsers(nextUsers);
           setPasswordsAdminOnly(usersResponse.passwordsAdminOnly === true);
+          const nextRequests = usersResponse.linkRequests || [];
+          setLinkRequests(nextRequests);
           setClasses(nextClasses);
           onCounts?.({
             users: nextUsers.length,
             classes: nextClasses.length,
-            unassigned: unassignedStudents(nextUsers).length,
+            unassigned: unassignedStudents(nextUsers).length + nextRequests.length,
           });
           setSchoolBalance(typeof summaryResponse?.summary?.school === "number" ? summaryResponse.summary.school : null);
           setError("");
@@ -94,7 +98,7 @@ export default function AdminConsole({ authUser, view, sub, onCounts }) {
     return (
       <>
         {errorBanner}
-        <AdminUnassignedPanel users={users} classes={classes} onChanged={reload} />
+        <AdminUnassignedPanel users={users} classes={classes} linkRequests={linkRequests} onChanged={reload} />
       </>
     );
   }

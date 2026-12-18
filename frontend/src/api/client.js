@@ -412,6 +412,11 @@ export const resetAdminUserPassword = (id) =>
 // Permanent; the server only allows it for accounts that were never used.
 export const deleteAdminUser = (id) =>
   requestJson("DELETE", `/api/admin/users/${encodeURIComponent(id)}`);
+// Microsoft sign-ins that matched a staff account (GET /api/admin/users linkRequests).
+export const linkAdminSignInRequest = (oid) =>
+  requestJson("POST", `/api/admin/link-requests/${encodeURIComponent(oid)}/link`);
+export const dismissAdminSignInRequest = (oid) =>
+  requestJson("DELETE", `/api/admin/link-requests/${encodeURIComponent(oid)}`);
 export const unlockAdminUser = (id) =>
   requestJson("POST", `/api/admin/users/${encodeURIComponent(id)}/unlock`);
 
