@@ -435,7 +435,10 @@ fixes only. Items 1 and 2 below describe the current EC2 path.
 
 ## How to use
 
-The site: https://talon.lcps.org (Microsoft sign-in or a Talon password).
+The site: https://talon.lcps.org (Microsoft sign-in). The Talon password
+form is hidden from the sign-in page once Microsoft sign-in is set up; it is
+at https://talon.lcps.org/?password for admins (break-glass). The server
+still accepts password sign-in; only the page hides it.
 
 ```bash
 aws sso login --profile lcps     # when credentials expire (usually daily)
@@ -720,7 +723,8 @@ toward two servers)
    class yet" notice; admins set them up in **Admin -> Not in a class**
    (several at once: class + optional starting budget each, an admin grant;
    `POST /api/admin/classes/:id/students`). Optional
-   `entra_email_domains`. Passwords keep working (admins, break-glass);
+   `entra_email_domains`. Passwords keep working (admins, break-glass; the
+   sign-in page shows the password form only at `/?password`);
    Microsoft-only users get no "Change password". Settings: `entra.tf`
    (SSM `entra-tenant-id`, `entra-client-id`, `entra-auto-create`,
    `entra-email-domains`; `entra-client-secret` by hand). Logs:

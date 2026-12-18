@@ -209,10 +209,15 @@ const signInMessages = {
   ambiguous: "More than one Talon account uses your email address. Ask an admin to fix it.",
   domain: "Sign in with your school Microsoft account.",
   "no-email": "Microsoft did not send a verified school email address for your account. Ask an admin.",
-  "link-by-admin": "Staff accounts are connected to Microsoft by an admin. Ask an admin to link your account, or sign in with your Talon password.",
+  "link-by-admin": "Staff accounts are connected to Microsoft by an admin. Ask an admin to link your account.",
   retry: "Sign-in was interrupted. Please try again.",
   failed: "Microsoft sign-in did not work. Try again, and ask an admin if it keeps happening.",
 };
+
+// Microsoft is the only sign-in shown once it is set up. The Talon password
+// form stays reachable at /?password, for admins if Microsoft sign-in fails;
+// without Microsoft (local development) it is the only form.
+const showPasswordSignIn = new URLSearchParams(window.location.search).has("password");
 
 function takeSignInResult() {
   const params = new URLSearchParams(window.location.search);
@@ -272,7 +277,7 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState(signInErrorOnLoad);
-  const [authOptions, setAuthOptions] = useState({ entra: false });
+  const [authOptions, setAuthOptions] = useState({ entra: false, loaded: false });
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -359,7 +364,7 @@ export default function App() {
     let cancelled = false;
     fetchAuthOptions().then((options) => {
       if (!cancelled) {
-        setAuthOptions(options);
+        setAuthOptions({ ...options, loaded: true });
       }
     });
     return () => {
@@ -797,47 +802,54 @@ export default function App() {
           <img src={talonLogo} alt="" className="login-logo" />
           <h1 className="login-title">Sign in to Talon</h1>
 
-          {authOptions.entra ? (
+          {/* Nothing until the server says which sign-in it offers, so the
+              password form does not flash up and vanish. If it cannot say,
+              the password form shows. */}
+          {!authOptions.loaded ? null : authOptions.entra ? (
             <>
               <a className="btn btn-primary login-button login-microsoft" href={entraLoginUrl}>
                 Sign in with Microsoft
               </a>
-              <div className="login-divider"><span>or with a Talon password</span></div>
+              {showPasswordSignIn ? <div className="login-divider"><span>or with a Talon password</span></div> : null}
             </>
           ) : null}
 
-          <form className="login-form" onSubmit={onLogin}>
-            <label className="form-label" htmlFor="login-username">Username</label>
-            <input
-              id="login-username"
-              className="form-input"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              required
-            />
+          {!authOptions.loaded ? null : authOptions.entra && !showPasswordSignIn ? (
+            authError ? <div className="login-error">{authError}</div> : null
+          ) : (
+            <form className="login-form" onSubmit={onLogin}>
+              <label className="form-label" htmlFor="login-username">Username</label>
+              <input
+                id="login-username"
+                className="form-input"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                required
+              />
 
-            <label className="form-label" htmlFor="login-password">Password</label>
-            <input
-              id="login-password"
-              type="password"
-              className="form-input"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
+              <label className="form-label" htmlFor="login-password">Password</label>
+              <input
+                id="login-password"
+                type="password"
+                className="form-input"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                required
+              />
 
-            {authError ? <div className="login-error">{authError}</div> : null}
+              {authError ? <div className="login-error">{authError}</div> : null}
 
-            <button
-              type="submit"
-              className={`btn ${authOptions.entra ? "btn-secondary" : "btn-primary"} login-button`}
-              disabled={isAuthenticating}
-            >
-              {isAuthenticating ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
+              <button
+                type="submit"
+                className={`btn ${authOptions.entra ? "btn-secondary" : "btn-primary"} login-button`}
+                disabled={isAuthenticating}
+              >
+                {isAuthenticating ? "Signing in..." : "Sign in"}
+              </button>
+            </form>
+          )}
         </div>
       </div>
     );
