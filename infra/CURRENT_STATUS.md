@@ -1,6 +1,6 @@
 # Talon infra - current status
 
-_Last updated: 2026-12-18 (passwords admins-only and the lockout status deployed with `main` at `6a8fa40`, PRs #77-#79, no migrations; Microsoft link requests and a script to drop non-admin passwords on a branch, migration 019, not deployed). Earlier the same day: UI polish and a Microsoft-only sign-in page deployed with `main` at `dfaf70f`, PR #76, no migrations. Before that 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy) and 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
+_Last updated: 2026-12-18 (Microsoft link requests and a script to drop non-admin passwords deployed with `main` at `8223a8b`, PR #80, migration 019 on RDS; before it the same day passwords admins-only and the lockout status, PRs #77-#79). Earlier the same day: UI polish and a Microsoft-only sign-in page deployed with `main` at `dfaf70f`, PR #76, no migrations. Before that 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy) and 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
 Account IDs, instance ID, and IPs are in `CURRENT_STATUS.local.md`
 (gitignored). Architecture doc: `docs/talon-architecture-summary-v8.docx`
 (local, gitignored; 2026-11-05, describes the system as built, with where
@@ -8,8 +8,10 @@ it differs from v7 and a short what-comes-next; v7 kept for history).
 
 ## Latest (2026-12-18, later)
 
-Servers run `main` at `6a8fa40` (PRs #77-#79), deployed 2026-12-18 with
-`deploy.sh main`; no migrations (RDS stays at 018).
+Servers run `main` at `8223a8b` (PR #80), deployed 2026-12-18 with
+`deploy.sh main --keep-data`; migration 019 applied on RDS (one new
+table, no data changed). Earlier the same day `6a8fa40` (PRs #77-#79, no
+migrations).
 
 - **Passwords are admins only** (#79) whenever Microsoft sign-in is set up
   (`backend/src/auth/passwordPolicy.js`). A non-admin with the right
@@ -27,8 +29,7 @@ Servers run `main` at `6a8fa40` (PRs #77-#79), deployed 2026-12-18 with
   was linked 2026-12-18 with `db:link-entra`, by the object id from the
   backend log.
 
-On branch `drop-non-admin-passwords` (PR open, not deployed; needs
-migration 019, so deploy without `--no-migrate`):
+Deployed with PR #80:
 
 - **Link requests** (migration 019, `entra_link_requests`): that refused
   staff sign-in now records a request (object id, Microsoft name and email,
@@ -40,8 +41,13 @@ migration 019, so deploy without `--no-migrate`):
   lists the non-admin accounts that still have a password and flags staff
   not linked to Microsoft; `-- --yes` deletes those passwords in one
   transaction. On RDS run it with `db-run.sh`. Dry run 2026-12-18: 4
-  teachers, none linked yet, so nothing deleted. Plan: deploy, the teachers
+  teachers, one since linked, so nothing deleted. Next: the other three
   sign in with Microsoft, an admin links them, then run it with `--yes`.
+- **CodeQL:** alert #4 (missing CSRF token, `auth/session.js`) dismissed
+  as a false positive: `requireSameOrigin` checks the Origin of every
+  state-changing `/api` request and the session cookie is SameSite=Lax.
+  Alert #2 (login rate limit) dismissed earlier the same day. Open: #3
+  and #8 (missing rate limit on two signed-in GET routes).
 
 ## Latest (2026-12-18)
 
