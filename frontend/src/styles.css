@@ -136,6 +136,9 @@ body {
   padding: 0 24px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-secondary);
+  /* Its account menu hangs below it: keep it above the page (sticky table
+     headers, cards, the mobile nav at 30) but under dialogs (100). */
+  z-index: 40;
 }
 .topbar-brand { font-weight: 800; font-size: var(--fs-md); }
 .topbar-left { display: flex; align-items: center; gap: 10px; }
