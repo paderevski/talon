@@ -921,7 +921,7 @@ td:last-child, th:last-child { border-right: none; }
   visibility: hidden !important;
   margin-top: -6px !important;
 }
-/* RowReveal: a panel opening under a row grows from zero height and fades
+/* RevealRow: a panel opening under a row grows from zero height and fades
    in, so the rows below slide down instead of jumping. */
 .row-reveal {
   display: grid;
@@ -933,6 +933,16 @@ td:last-child, th:last-child { border-right: none; }
 @keyframes row-reveal {
   from { grid-template-rows: 0fr; opacity: 0; }
   to { grid-template-rows: 1fr; opacity: 1; }
+}
+/* Closing: the same in reverse (RevealRow's CLOSE_MS matches), held at the
+   end until the row is removed. */
+.row-reveal.row-reveal-closing {
+  animation: row-conceal 180ms ease-in forwards;
+  pointer-events: none;
+}
+@keyframes row-conceal {
+  from { grid-template-rows: 1fr; opacity: 1; }
+  to { grid-template-rows: 0fr; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .row-reveal { animation: none; }
