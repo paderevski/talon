@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import AdminBudgetPanel from "./AdminBudgetPanel";
 import { formatClassName, formatDollars } from "../utils/format";
 import Person from "./Person";
+import RevealRow from "./RevealRow";
+import ToggleLabel from "./ToggleLabel";
 
 // "Ada Lovelace" sorts as "lovelace ada", so lists read alphabetically by last name.
 function nameKey(user) {
@@ -43,6 +45,7 @@ export default function UserList({
   authUser,
   isBusy,
   onAdd,
+  isAdding = false,
   onEdit,
   onResetPassword,
   onToggleStatus,
@@ -173,9 +176,12 @@ export default function UserList({
               {rows.length} of {users.length}
             </span>
           ) : null}
-          <button type="button" className="btn btn-primary" onClick={() => onAdd(kind)}>
-            Add {kind}
-          </button>
+          {/* Hidden while the Add form is open, like Create class. */}
+          {isAdding ? null : (
+            <button type="button" className="btn btn-primary" onClick={() => onAdd(kind)}>
+              Add {kind}
+            </button>
+          )}
         </div>
       </div>
 
@@ -244,7 +250,7 @@ export default function UserList({
                         aria-expanded={isBudgetOpen}
                         onClick={() => toggleBudget(user)}
                       >
-                        Adjust
+                        <ToggleLabel open={isBudgetOpen} label="Adjust" />
                       </button>
                     </td>
                   ) : null}
@@ -259,7 +265,7 @@ export default function UserList({
                         aria-expanded={Boolean(isEditing)}
                         onClick={() => onEdit(user)}
                       >
-                        Edit
+                        <ToggleLabel open={Boolean(isEditing)} label="Edit" />
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" disabled={isBusy} onClick={() => onResetPassword(user)}>
                         Reset password
@@ -276,14 +282,10 @@ export default function UserList({
                     </div>
                   </td>
                 </tr>
-                {isEditing ? (
-                  <tr className="row-editor">
-                    <td colSpan={columnCount}>{editor}</td>
-                  </tr>
-                ) : null}
-                {isBudgetOpen ? (
-                  <tr className="row-editor">
-                    <td colSpan={columnCount}>
+                <RevealRow open={Boolean(isEditing)} colSpan={columnCount} className="row-editor" bodyClassName="row-editor-body">
+                  {editor}
+                </RevealRow>
+                <RevealRow open={isBudgetOpen} colSpan={columnCount} className="row-editor" bodyClassName="row-editor-body">
                       <AdminBudgetPanel
                         key={budgetNotice ? "disable" : "adjust"}
                         user={user}
@@ -293,9 +295,7 @@ export default function UserList({
                           setBudgetUserId(null);
                           setBudgetNotice(null);
                         }} onChanged={onChanged} />
-                    </td>
-                  </tr>
-                ) : null}
+                </RevealRow>
                 </Fragment>
               );
             })}

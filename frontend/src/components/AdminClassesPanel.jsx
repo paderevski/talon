@@ -10,6 +10,8 @@ import { formatBlock, formatDollars } from "../utils/format";
 import BudgetAdjuster from "./BudgetAdjuster";
 import { schoolAddProps, useSchoolBalance } from "./schoolBalance";
 import Person from "./Person";
+import RevealRow from "./RevealRow";
+import ToggleLabel from "./ToggleLabel";
 
 function MemberAdder({ label, role, candidates, onAdd, disabled }) {
   const [userId, setUserId] = useState("");
@@ -123,8 +125,13 @@ function ClassMembers({ classItem, users, run, isBusy, adjustBudget }) {
           </div>
         ) : null}
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setIsEditing((current) => !current)}>
-            {isEditing ? "Cancel" : "Edit name, block, term"}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={isEditing}
+            onClick={() => setIsEditing((current) => !current)}
+          >
+            {isEditing ? "Close" : "Edit name, block, term"}
           </button>
           <button
             type="button"
@@ -475,17 +482,13 @@ export default function AdminClassesPanel({ classes, users, onChanged }) {
                         aria-expanded={isOpen}
                         onClick={() => setOpenKey(isOpen ? null : row.key)}
                       >
-                        {isOpen ? "Close" : "Manage"}
+                        <ToggleLabel open={isOpen} label="Manage" />
                       </button>
                     </td>
                   </tr>
-                  {isOpen ? (
-                    <tr className="row-detail">
-                      <td colSpan={8}>
-                        <ClassMembers classItem={row.classItem} users={users} run={run} isBusy={isBusy} adjustBudget={adjustBudget} />
-                      </td>
-                    </tr>
-                  ) : null}
+                  <RevealRow open={isOpen} colSpan={8} className="row-detail" bodyClassName="row-detail-body">
+                    <ClassMembers classItem={row.classItem} users={users} run={run} isBusy={isBusy} adjustBudget={adjustBudget} />
+                  </RevealRow>
                 </Fragment>
               );
             })}

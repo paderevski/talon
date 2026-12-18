@@ -136,6 +136,9 @@ body {
   padding: 0 24px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-secondary);
+  /* Its account menu hangs below it: keep it above the page (sticky table
+     headers, cards, the mobile nav at 30) but under dialogs (100). */
+  z-index: 40;
 }
 .topbar-brand { font-weight: 800; font-size: var(--fs-md); }
 .topbar-left { display: flex; align-items: center; gap: 10px; }
@@ -225,7 +228,8 @@ body {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
-.user-menu-budget-value { color: var(--text-primary); }
+/* The font's space is narrow at this size: give the amount a little more room. */
+.user-menu-budget-value { color: var(--text-primary); margin-left: 0.3em; }
 .user-menu-divider { height: 1px; margin: 4px 0; background: var(--border); }
 .user-menu-item {
   display: block;
@@ -515,6 +519,12 @@ a.btn { text-decoration: none; }
   color: var(--text-secondary);
   border: 1px solid var(--border);
 }
+.btn-danger {
+  background: transparent;
+  color: var(--accent-red);
+  border: 1px solid var(--accent-red);
+}
+.btn-danger:hover:not(:disabled) { background: var(--accent-red-dim); }
 .btn-sm {
   padding: 6px 10px;
   font-size: var(--fs-sm);
@@ -677,7 +687,8 @@ td:last-child, th:last-child { border-right: none; }
 .job-toggle[aria-expanded="true"] .job-toggle-icon { rotate: 90deg; color: var(--accent-text); }
 #job-status tr.row-open > td { background: var(--accent-glow); border-bottom-color: transparent; }
 #job-status tr.row-open > td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
-.job-detail-row > td { background: var(--bg-secondary); padding: 4px 16px 16px 30px; }
+.job-detail-row > td { background: var(--bg-secondary); padding: 0; }
+.job-detail-body { padding: 4px 16px 16px 30px; }
 .job-detail-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .job-detail-bar {
   display: flex;
@@ -767,7 +778,7 @@ td:last-child, th:last-child { border-right: none; }
 .job-detail-facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .job-detail { grid-template-columns: minmax(0, 1fr); }
-  .job-detail-row > td { padding-left: 16px; }
+  .job-detail-body { padding-left: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .job-toggle-icon { transition: none; }
@@ -884,8 +895,13 @@ td:last-child, th:last-child { border-right: none; }
 }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .row-disabled { opacity: 0.55; }
-.budget-cell .btn[aria-expanded="true"],
-.row-actions .btn[aria-expanded="true"] {
+/* ToggleLabel: both labels stacked in one cell, the inactive one invisible,
+   so the button is as wide as the longer label whether open or closed. */
+.toggle-label { display: inline-grid; justify-items: center; }
+.toggle-label > span { grid-area: 1 / 1; }
+.toggle-label > .toggle-label-off { visibility: hidden; }
+/* A button whose panel is open (it then reads Close): outlined in the accent. */
+.btn-secondary[aria-expanded="true"] {
   border-color: var(--accent);
   color: var(--text-primary);
 }
@@ -896,9 +912,45 @@ td:last-child, th:last-child { border-right: none; }
 }
 .row-editing > td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .row-editor > td {
-  padding: 0 10px 14px;
+  padding: 0;
   background: var(--accent-glow);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+.row-editor-body { padding: 0 10px 14px; }
+/* LastPass ignores data-lpignore and adds its button to name fields in the
+   admin forms, in a zero-height box that still costs a 6px flex gap. Its
+   inline styles are !important, so hide it and take the gap back instead.
+   Not on the sign-in page. */
+.inline-form .form-group > [data-lastpass-icon-root] {
+  visibility: hidden !important;
+  margin-top: -6px !important;
+}
+/* RevealRow: a panel opening under a row grows from zero height and fades
+   in, so the rows below slide down instead of jumping. */
+.row-reveal {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: row-reveal 200ms ease-out;
+}
+.row-reveal-clip { min-height: 0; overflow: hidden; }
+.row-reveal-done > .row-reveal-clip { overflow: visible; }
+@keyframes row-reveal {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}
+/* Closing: the same in reverse (RevealRow's CLOSE_MS matches), held at the
+   end until the row is removed. */
+.row-reveal.row-reveal-closing {
+  animation: row-conceal 180ms ease-in forwards;
+  pointer-events: none;
+}
+@keyframes row-conceal {
+  from { grid-template-rows: 1fr; opacity: 1; }
+  to { grid-template-rows: 0fr; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-reveal { animation: none; }
+  .row-reveal-clip { overflow: visible; }
 }
 .inline-form.inline-form-row {
   margin: 0;
@@ -908,7 +960,26 @@ td:last-child, th:last-child { border-right: none; }
   grid-template-columns: minmax(120px, 1fr) minmax(150px, 1.3fr) minmax(170px, 1.5fr) auto minmax(170px, 1fr);
 }
 .inline-form-row .check-row { flex-wrap: nowrap; min-height: 42px; }
-.form-actions-note { margin-left: auto; }
+/* Pushes a destructive action (Delete user) to the far end of the row. */
+.form-actions-end { margin-left: auto; }
+/* Delete user, step two: explanation, type-the-username box and button on one line. */
+.delete-confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.delete-confirm .delete-confirm-input { width: 180px; }
+/* Small "?" after a label; the label's title holds the help text. */
+.info-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: help;
+  vertical-align: 1px;
+}
 @media (max-width: 1100px) {
   .inline-form.inline-form-row { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .inline-form-row .check-row { flex-wrap: wrap; }
@@ -1151,6 +1222,16 @@ button.source-placeholder:disabled { color: var(--text-muted); cursor: not-allow
 }
 .stat-row .stat-card-link { padding: 10px 14px; }
 
+/* Overview "Student budgets by class" cards: the table must fit the card
+   at the grid's 300px minimum, so emails may break anywhere, amounts never
+   wrap, and cell padding is tight (none on the outer edges). */
+.results-grid > .result-card { min-width: 0; }
+.roster-table th, .roster-table td { padding: 8px 6px; }
+.roster-table th:first-child, .roster-table td:first-child { padding-left: 0; }
+.roster-table th:last-child, .roster-table td:last-child { padding-right: 0; }
+.results-grid > .result-card .mono-sm { overflow-wrap: anywhere; }
+.roster-table .cell-num { white-space: nowrap; }
+
 /* Overview count cards open the matching Users tab or Classes view. */
 .stat-card-link {
   display: block;
@@ -1197,7 +1278,8 @@ th.cell-num .sort-btn { margin-left: auto; text-align: right; }
 
 /* Classes: an open row and its detail read as one block. */
 .classes-table tr.row-open > td { background: var(--accent-glow); border-bottom-color: transparent; }
-.classes-table tr.row-detail > td { background: var(--bg-secondary); padding: 16px; }
+.classes-table tr.row-detail > td { background: var(--bg-secondary); padding: 0; }
+.row-detail-body { padding: 16px; }
 .class-detail {
   display: grid;
   /* The students side holds avatars, names and budget controls. */
