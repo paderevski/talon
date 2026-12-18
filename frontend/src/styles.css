@@ -228,7 +228,8 @@ body {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
-.user-menu-budget-value { color: var(--text-primary); }
+/* The font's space is narrow at this size: give the amount a little more room. */
+.user-menu-budget-value { color: var(--text-primary); margin-left: 0.3em; }
 .user-menu-divider { height: 1px; margin: 4px 0; background: var(--border); }
 .user-menu-item {
   display: block;
