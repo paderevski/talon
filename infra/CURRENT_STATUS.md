@@ -585,7 +585,9 @@ done; 11 needs other people.
    count towards, so one address cannot lock the real user out. Change-password
    is limited to 5 attempts per user per 15 min. Tunable with
    `LOGIN_MAX_FAILURES` / `LOGIN_MAX_FAILURES_PER_USER` / `LOGIN_LOCK_MINUTES`;
-   clear early with the admin "unlock" or
+   clear early with the admin "unlock" (Users: a locked-out user's row says
+   "locked out" and the edit row offers Clear lockout with the end time,
+   only then; `lockedUntil` in `GET /api/admin/users`) or
    `npm run db:unlock --workspace backend -- <username>` (clears every counter
    for the name). Relies on `trust proxy` (TALON_TRUSTED_PROXIES) making
    `req.ip` the real client. Trade-off: attackers on 4+ addresses can still

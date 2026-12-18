@@ -256,6 +256,11 @@ export default function UserList({
                   ) : null}
                   <td className="num meta-cell">
                     {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString() : "never"}
+                    {user.lockedUntil ? (
+                      <div className="locked-note" title="Locked out of password sign-in after too many wrong passwords. Edit to clear it.">
+                        locked out
+                      </div>
+                    ) : null}
                   </td>
                   <td>
                     <div className="row-actions">

@@ -895,6 +895,8 @@ td:last-child, th:last-child { border-right: none; }
 }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .row-disabled { opacity: 0.55; }
+/* Users list, Last sign-in cell: password sign-in is locked out right now. */
+.locked-note { color: var(--accent-red); font-size: var(--fs-xs); }
 /* ToggleLabel: both labels stacked in one cell, the inactive one invisible,
    so the button is as wide as the longer label whether open or closed. */
 .toggle-label { display: inline-grid; justify-items: center; }

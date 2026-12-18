@@ -11,7 +11,7 @@ import {
   transfer,
 } from "../budget/ledger.js";
 import { createPasswordHash, verifyPassword } from "../utils/passwords.js";
-import { clearFailures } from "../auth/loginThrottle.js";
+import { clearFailures, currentLockouts, throttleKey } from "../auth/loginThrottle.js";
 import { log } from "../utils/log.js";
 import { canRunJobs } from "../auth/jobPermission.js";
 import { normalizeAvatar } from "talon-shared/avatars";
@@ -163,6 +163,7 @@ export async function listUsers({ pool = getPool() } = {}) {
     LEFT JOIN budget_accounts pool ON pool.owner_user_id = u.id AND pool.kind = 'teacher_pool'
     ORDER BY lower(u.display_name), lower(u.username)
   `);
+  const lockouts = await currentLockouts({ pool });
 
   return result.rows.map((row) => ({
     id: row.id,
@@ -178,6 +179,9 @@ export async function listUsers({ pool = getPool() } = {}) {
     canRunJobs: canRunJobs({ roles: row.roles, canRunJobsOverride: row.can_run_jobs }),
     lastLoginAt: row.last_login_at,
     createdAt: row.created_at,
+    // When the user's password sign-in lockout ends, or null if not locked
+    // out (the edit row shows Clear lockout only then).
+    lockedUntil: lockouts.get(throttleKey(row.username)) ?? null,
     // How the user signs in: "local" (Talon password) and/or "entra" (Microsoft).
     signIn: row.sign_in,
     // Linked outside accounts: [{ provider, login }]. githubLogin is kept for
