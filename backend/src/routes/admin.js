@@ -20,6 +20,7 @@ import {
   updateUser,
 } from "../services/management.js";
 import { importRoster } from "../services/rosterImport.js";
+import { passwordsAdminOnly } from "../auth/passwordPolicy.js";
 import { getConnectionRegistry } from "../connections/registry.js";
 import { log } from "../utils/log.js";
 
@@ -71,7 +72,9 @@ router.get("/roster", async (_req, res) => {
 });
 
 router.get("/users", handle(async (_req, res) => {
-  return res.json({ ok: true, users: await listUsers() });
+  // passwordsAdminOnly: Microsoft sign-in is set up, so only admins get a
+  // Talon password (auth/passwordPolicy.js); the Add user form says so.
+  return res.json({ ok: true, users: await listUsers(), passwordsAdminOnly: await passwordsAdminOnly() });
 }));
 
 // The generated password is in the response once and is not stored anywhere readable.

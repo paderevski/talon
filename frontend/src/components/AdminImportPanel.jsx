@@ -19,7 +19,7 @@ function download(filename, text) {
   URL.revokeObjectURL(url);
 }
 
-export default function AdminImportPanel({ onChanged }) {
+export default function AdminImportPanel({ onChanged, passwordsAdminOnly = false }) {
   const [csv, setCsv] = useState("");
   const [fileName, setFileName] = useState("");
   const [defaultRole, setDefaultRole] = useState("student");
@@ -82,7 +82,11 @@ export default function AdminImportPanel({ onChanged }) {
       <div className="form-hint" style={{ marginBottom: 10 }}>
         CSV with a header row. Only <strong>username</strong> is required; optional columns are name, email, role
         (student, teacher or admin; <code>teacher;student</code> for several), class (created if new) and budget
-        (dollars; a teacher&apos;s goes to their pool). New users get a generated password. Existing usernames are
+        (dollars; a teacher&apos;s goes to their pool).{" "}
+        {passwordsAdminOnly
+          ? "New users sign in with Microsoft; only new admins get a generated password."
+          : "New users get a generated password."}{" "}
+        Existing usernames are
         left alone, but still added to the class. Up to 500 rows; nothing is written until you confirm.
       </div>
 
@@ -91,7 +95,7 @@ export default function AdminImportPanel({ onChanged }) {
       {result ? (
         <div className="credentials-notice" role="status" style={{ flexDirection: "column", alignItems: "flex-start" }}>
           <strong>
-            Imported {result.credentials.length} new user{result.credentials.length === 1 ? "" : "s"}
+            Imported {result.created ?? result.credentials.length} new user{(result.created ?? result.credentials.length) === 1 ? "" : "s"}
             {result.summary.exists ? `; ${result.summary.exists} already existed` : ""}.
           </strong>
           {result.credentials.length > 0 ? (

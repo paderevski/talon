@@ -35,7 +35,10 @@ Needs Postgres 16. One time: `createdb talon_dev && createdb talon_test`, then
 Then `npm run dev` (frontend :5173, backend :5174; applies migrations first).
 
 Demo logins (public by design): `admin/admin123`, `teacher_ada/teach123`,
-`student_a1/student123`, `jane_smith/talon123`. Chrome may show a "password
+`student_a1/student123`, `jane_smith/talon123`. With Microsoft sign-in set
+up in `backend/.env`, only admins may use a password (the sign-in page shows
+the form at `/?password`); add `TALON_PASSWORD_SIGN_IN=all` there to use the
+other demo logins (ignored in production). Chrome may show a "password
 found in a breach" dialog; it blocks clicks until dismissed.
 
 ## Tests (run before committing)

@@ -12,6 +12,7 @@ import {
 } from "../budget/ledger.js";
 import { createPasswordHash, verifyPassword } from "../utils/passwords.js";
 import { clearFailures, currentLockouts, throttleKey } from "../auth/loginThrottle.js";
+import { mayUsePassword, passwordsAdminOnly } from "../auth/passwordPolicy.js";
 import { log } from "../utils/log.js";
 import { canRunJobs } from "../auth/jobPermission.js";
 import { normalizeAvatar } from "talon-shared/avatars";
@@ -164,6 +165,7 @@ export async function listUsers({ pool = getPool() } = {}) {
     ORDER BY lower(u.display_name), lower(u.username)
   `);
   const lockouts = await currentLockouts({ pool });
+  const adminOnly = await passwordsAdminOnly();
 
   return result.rows.map((row) => ({
     id: row.id,
@@ -182,6 +184,9 @@ export async function listUsers({ pool = getPool() } = {}) {
     // When the user's password sign-in lockout ends, or null if not locked
     // out (the edit row shows Clear lockout only then).
     lockedUntil: lockouts.get(throttleKey(row.username)) ?? null,
+    // Whether they may sign in with a Talon password (auth/passwordPolicy.js):
+    // the list offers Reset password only then.
+    passwordSignIn: mayUsePassword(row.roles, adminOnly),
     // How the user signs in: "local" (Talon password) and/or "entra" (Microsoft).
     signIn: row.sign_in,
     // Linked outside accounts: [{ provider, login }]. githubLogin is kept for
@@ -194,13 +199,15 @@ export async function listUsers({ pool = getPool() } = {}) {
   }));
 }
 
-// Returns { id, username, password }; the password is only known now.
+// Returns { id, username, password }; the password is only known now. It is
+// null for users who sign in with Microsoft only (auth/passwordPolicy.js):
+// they get no password at all.
 export async function createUser(input, actorId) {
   const username = cleanUsername(input?.username);
   const fullName = cleanText(input?.fullName, 200) || username;
   const email = cleanEmail(input?.email);
   const roles = cleanRoles(input?.roles);
-  const password = generatePassword();
+  const password = mayUsePassword(roles, await passwordsAdminOnly()) ? generatePassword() : null;
 
   try {
     const id = await withTransaction(async (client) => {
@@ -210,11 +217,13 @@ export async function createUser(input, actorId) {
       );
       const userId = inserted.rows[0].id;
       await setRoles(client, userId, roles, actorId);
-      await client.query(
-        `INSERT INTO user_identities (user_id, provider, subject, password_hash)
-         VALUES ($1, 'local', lower($2), $3)`,
-        [userId, username, await createPasswordHash(password)],
-      );
+      if (password) {
+        await client.query(
+          `INSERT INTO user_identities (user_id, provider, subject, password_hash)
+           VALUES ($1, 'local', lower($2), $3)`,
+          [userId, username, await createPasswordHash(password)],
+        );
+      }
       return userId;
     });
     return { id, username, password };
@@ -467,14 +476,23 @@ export async function deleteUnusedUser(userId, actor) {
 // New random password; signs the user out everywhere and clears any lockout.
 // An admin resetting their own password keeps the session they are using
 // (keepSid), otherwise the page would sign out before showing the password.
+// Refused for users who sign in with Microsoft only (auth/passwordPolicy.js).
 export async function resetPassword(userId, keepSid = "") {
   const password = generatePassword();
+  const adminOnly = await passwordsAdminOnly();
   const username = await withTransaction(async (client) => {
-    const found = await client.query("SELECT username FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    const found = await client.query(
+      `SELECT u.username, ARRAY(SELECT r.role::text FROM user_roles r WHERE r.user_id = u.id) AS roles
+       FROM users u WHERE u.id = $1 FOR UPDATE`,
+      [userId],
+    );
     if (found.rows.length === 0) {
       throw new ManagementError("User not found", 404);
     }
     const name = found.rows[0].username;
+    if (!mayUsePassword(found.rows[0].roles, adminOnly)) {
+      throw new ManagementError(`${name} signs in with Microsoft. Only admins have a Talon password.`, 400);
+    }
     await client.query(
       `INSERT INTO user_identities (user_id, provider, subject, password_hash)
        VALUES ($1, 'local', lower($2), $3)
