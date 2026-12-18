@@ -46,8 +46,9 @@ Deployed with PR #80:
 - **CodeQL:** alert #4 (missing CSRF token, `auth/session.js`) dismissed
   as a false positive: `requireSameOrigin` checks the Origin of every
   state-changing `/api` request and the session cookie is SameSite=Lax.
-  Alert #2 (login rate limit) dismissed earlier the same day. Open: #3
-  and #8 (missing rate limit on two signed-in GET routes).
+  Alert #2 (login rate limit) dismissed earlier the same day; #3 and #8
+  (rate limits on two signed-in GET routes) dismissed as "won't fix", with
+  a download-limit follow-up for #3 in "Probably to do". No open alerts.
 
 ## Latest (2026-12-18)
 
@@ -856,6 +857,15 @@ security review (2026-11-07), listed roughly in the order it suggested.
 Done items below (marked done) are merged, applied and live; they stay
 for the record until the next cleanup.
 
+- **Limit job file downloads** (CodeQL alert #3, dismissed 2026-12-18 as
+  "won't fix" with this follow-up). `GET /api/jobs/:id/files/download`
+  streams job output from S3 through the web server, NAT gateway and ALB,
+  with no per-user limit (the WAF has no GET limit, by design). A signed-in
+  user or stolen session looping a big file costs data transfer, nothing
+  worse (visible jobs only). Fix: a per-user limit in the app (a few at
+  once, a cap per minute), or better, redirect to a short-lived presigned
+  S3 URL so files skip the servers. Alert #8 (`/connect`, cheap redirect)
+  was dismissed the same day with no follow-up.
 - **Cap the job log; read it with a byte range** (review #3, availability).
   _Done: server half PR #36 (deployed 2026-11-16), instance half PR #49
   (applied 2026-11-17, job template v20, GPU v18; tested on real CPU and
