@@ -1,10 +1,37 @@
 # Talon infra - current status
 
-_Last updated: 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy). Before that 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
+_Last updated: 2026-12-18 (UI polish and a Microsoft-only sign-in page deployed with `main` at `dfaf70f`, PR #76, no migrations). Before that 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy) and 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
 Account IDs, instance ID, and IPs are in `CURRENT_STATUS.local.md`
 (gitignored). Architecture doc: `docs/talon-architecture-summary-v8.docx`
 (local, gitignored; 2026-11-05, describes the system as built, with where
 it differs from v7 and a short what-comes-next; v7 kept for history).
+
+## Latest (2026-12-18)
+
+Servers run `main` at `dfaf70f` (PR #76), deployed 2026-12-18 with
+`deploy.sh main` and checked on the live site. Frontend only, no
+migrations (RDS stays at 018).
+
+- **Sign-in page: Microsoft only.** Once Microsoft sign-in is set up, the
+  page shows only "Sign in with Microsoft" (and any Microsoft sign-in
+  error). The Talon password form is at https://talon.lcps.org/?password
+  (break-glass for admins; not linked anywhere). Without Microsoft, or if
+  `/api/auth/options` fails, the form shows as before. **The server still
+  accepts password sign-in for every account**; limiting it to a few
+  accounts is the next backend change, once every teacher is linked to
+  Microsoft.
+- **Tables:** a panel opening under a row (Users Edit and Adjust, Classes
+  Manage, Jobs detail) grows open and shrinks closed (`RevealRow`, 200 and
+  180 ms; none with reduced motion). Its button reads Close while open and
+  keeps one width (`ToggleLabel`), so columns no longer shift. Add student
+  hides while its form is open, like Create class.
+- **Users edit row:** red `btn-danger` Delete user at the far right, the
+  delete confirm on one line, "Can run jobs" help as a tooltip. LastPass
+  ignores `data-lpignore`, so its field icon is hidden inside admin forms
+  by CSS (not on the sign-in page).
+- **Overview:** student budget tables fit their class cards (emails wrap).
+- **Account menu:** the top bar has `z-index: 40`; the Jobs sticky table
+  header used to paint over the open menu.
 
 ## Latest (2026-11-27)
 
