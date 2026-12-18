@@ -17,7 +17,8 @@
     "db:unlock": "node scripts/db-unlock.mjs",
     "db:rotate-credentials-key": "node scripts/db-rotate-credentials-key.mjs",
     "db:create-admin": "node scripts/db-create-admin.mjs",
-    "db:link-entra": "node scripts/db-link-entra.mjs"
+    "db:link-entra": "node scripts/db-link-entra.mjs",
+    "db:drop-non-admin-passwords": "node scripts/db-drop-non-admin-passwords.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-ec2": "^3.1158.0",
