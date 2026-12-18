@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import AdminBudgetPanel from "./AdminBudgetPanel";
 import { formatClassName, formatDollars } from "../utils/format";
 import Person from "./Person";
+import ToggleLabel from "./ToggleLabel";
 
 // "Ada Lovelace" sorts as "lovelace ada", so lists read alphabetically by last name.
 function nameKey(user) {
@@ -248,7 +249,7 @@ export default function UserList({
                         aria-expanded={isBudgetOpen}
                         onClick={() => toggleBudget(user)}
                       >
-                        {isBudgetOpen ? "Close" : "Adjust"}
+                        <ToggleLabel open={isBudgetOpen} label="Adjust" />
                       </button>
                     </td>
                   ) : null}
@@ -263,7 +264,7 @@ export default function UserList({
                         aria-expanded={Boolean(isEditing)}
                         onClick={() => onEdit(user)}
                       >
-                        {isEditing ? "Close" : "Edit"}
+                        <ToggleLabel open={Boolean(isEditing)} label="Edit" />
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" disabled={isBusy} onClick={() => onResetPassword(user)}>
                         Reset password

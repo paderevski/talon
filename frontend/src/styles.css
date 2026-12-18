@@ -890,6 +890,11 @@ td:last-child, th:last-child { border-right: none; }
 }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .row-disabled { opacity: 0.55; }
+/* ToggleLabel: both labels stacked in one cell, the inactive one invisible,
+   so the button is as wide as the longer label whether open or closed. */
+.toggle-label { display: inline-grid; justify-items: center; }
+.toggle-label > span { grid-area: 1 / 1; }
+.toggle-label > .toggle-label-off { visibility: hidden; }
 /* A button whose panel is open (it then reads Close): outlined in the accent. */
 .btn-secondary[aria-expanded="true"] {
   border-color: var(--accent);

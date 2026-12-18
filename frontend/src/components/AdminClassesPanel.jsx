@@ -10,6 +10,7 @@ import { formatBlock, formatDollars } from "../utils/format";
 import BudgetAdjuster from "./BudgetAdjuster";
 import { schoolAddProps, useSchoolBalance } from "./schoolBalance";
 import Person from "./Person";
+import ToggleLabel from "./ToggleLabel";
 
 function MemberAdder({ label, role, candidates, onAdd, disabled }) {
   const [userId, setUserId] = useState("");
@@ -480,7 +481,7 @@ export default function AdminClassesPanel({ classes, users, onChanged }) {
                         aria-expanded={isOpen}
                         onClick={() => setOpenKey(isOpen ? null : row.key)}
                       >
-                        {isOpen ? "Close" : "Manage"}
+                        <ToggleLabel open={isOpen} label="Manage" />
                       </button>
                     </td>
                   </tr>
