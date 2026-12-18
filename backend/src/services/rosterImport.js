@@ -1,6 +1,7 @@
 import { getPool, withTransaction } from "../db/pool.js";
 import { dollarsToCents, ensureAccount } from "../budget/ledger.js";
 import { createPasswordHash } from "../utils/passwords.js";
+import { mayUsePassword, passwordsAdminOnly } from "../auth/passwordPolicy.js";
 import {
   ManagementError,
   cleanEmail,
@@ -306,7 +307,11 @@ export async function importRoster({ csv, defaultRole = "student", dryRun = true
     throw error;
   }
 
+  // Passwords only for users who may use one (auth/passwordPolicy.js): with
+  // Microsoft sign-in set up, admins only. created counts every new user.
   const credentials = [];
+  let created = 0;
+  const adminOnly = await passwordsAdminOnly();
   await withTransaction(async (client) => {
     const classIds = new Map(plan.classIdsByName);
     for (const [key, name] of plan.newClassNames) {
@@ -318,19 +323,22 @@ export async function importRoster({ csv, defaultRole = "student", dryRun = true
       let userId = row.existingId;
 
       if (row.action === "create") {
-        const password = generatePassword();
+        created += 1;
+        const password = mayUsePassword(row.roles, adminOnly) ? generatePassword() : null;
         const inserted = await client.query(
           "INSERT INTO users (username, email, display_name) VALUES ($1, $2, $3) RETURNING id",
           [row.username, row.email, row.fullName],
         );
         userId = inserted.rows[0].id;
         await setRoles(client, userId, row.roles, actorId);
-        await client.query(
-          `INSERT INTO user_identities (user_id, provider, subject, password_hash)
-           VALUES ($1, 'local', lower($2), $3)`,
-          [userId, row.username, await createPasswordHash(password)],
-        );
-        credentials.push({ username: row.username, fullName: row.fullName, password });
+        if (password) {
+          await client.query(
+            `INSERT INTO user_identities (user_id, provider, subject, password_hash)
+             VALUES ($1, 'local', lower($2), $3)`,
+            [userId, row.username, await createPasswordHash(password)],
+          );
+          credentials.push({ username: row.username, fullName: row.fullName, password });
+        }
 
         if (row.budgetCents > 0) {
           const accountId = await ensureAccount(
@@ -359,5 +367,5 @@ export async function importRoster({ csv, defaultRole = "student", dryRun = true
     }
   });
 
-  return { ...report, dryRun: false, credentials };
+  return { ...report, dryRun: false, created, credentials };
 }

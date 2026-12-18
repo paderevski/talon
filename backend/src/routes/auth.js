@@ -10,6 +10,7 @@ import {
 } from "../auth/loginThrottle.js";
 import { changeOwnPassword, sendManagementError } from "../services/management.js";
 import { createEntraClient } from "../auth/entra.js";
+import { mayUsePassword, passwordsAdminOnly } from "../auth/passwordPolicy.js";
 import { signInWithEntra } from "../services/entraSignIn.js";
 import { log } from "../utils/log.js";
 import { normalizeAvatar } from "talon-shared/avatars";
@@ -41,8 +42,11 @@ function loginFields(req, username) {
 
 // publicUser plus the user's remaining personal budget, in dollars.
 async function publicUserWithBudget(user) {
+  const shown = publicUser(user);
   return {
-    ...publicUser(user),
+    ...shown,
+    // Hides Change password for people who sign in with Microsoft only.
+    localSignIn: shown.localSignIn && mayUsePassword(shown.roles, await passwordsAdminOnly()),
     budgetBalance: (await usersRepository.getPersonalBalanceDollars?.(user.id)) ?? 0,
   };
 }
@@ -78,6 +82,18 @@ router.post("/login", async (req, res) => {
 
     if (!matched) {
       log.warn("login failed", { event: "auth.login_failed", ...loginFields(req, username) });
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
+
+    // Only admins may use a password once Microsoft sign-in is set up
+    // (auth/passwordPolicy.js). Same answer as a wrong password, and the
+    // attempt still counts, so a right password is not confirmed.
+    if (!mayUsePassword(matched.roles, await passwordsAdminOnly())) {
+      log.warn("login refused: signs in with Microsoft", {
+        event: "auth.login_password_not_allowed",
+        ...loginFields(req, matched.username),
+        userId: matched.id,
+      });
       return res.status(401).json({ message: "Invalid username or password" });
     }
 
@@ -180,6 +196,10 @@ router.get("/me", async (req, res) => {
 router.post("/password", async (req, res, next) => {
   if (!req.user) {
     return res.status(401).json({ message: "Not signed in" });
+  }
+
+  if (!mayUsePassword(req.user.roles, await passwordsAdminOnly())) {
+    return res.status(403).json({ message: "Your account signs in with Microsoft, so it has no Talon password." });
   }
 
   try {

@@ -35,7 +35,7 @@ function formatLockTime(value) {
   return new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-export default function AdminUsersPanel({ users, classes, authUser, onChanged, tab }) {
+export default function AdminUsersPanel({ users, classes, authUser, onChanged, tab, passwordsAdminOnly = false }) {
   const activeTab = userTabs.find((candidate) => candidate.id === tab) || userTabs[0];
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState(null); // user being edited, or null when adding
@@ -148,7 +148,10 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
 
     const created = await run(() => createAdminUser(form), `Created ${form.username}`);
     if (created) {
-      setCredentials({ username: created.username, password: created.password });
+      // No password for people who sign in with Microsoft only.
+      if (created.password) {
+        setCredentials({ username: created.username, password: created.password });
+      }
       setForm(emptyForm);
       closeForm();
     }
@@ -359,7 +362,13 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
                 </button>
               </span>
             ) : null}
-            {editing ? null : <span className="form-hint">A random password is generated and shown once.</span>}
+            {editing ? null : (
+              <span className="form-hint">
+                {passwordsAdminOnly && !form.roles.includes("admin")
+                  ? "They sign in with Microsoft, so no Talon password is made."
+                  : "A random password is generated and shown once."}
+              </span>
+            )}
           </div>
     </form>
   );

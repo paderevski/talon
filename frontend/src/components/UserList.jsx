@@ -272,9 +272,12 @@ export default function UserList({
                       >
                         <ToggleLabel open={Boolean(isEditing)} label="Edit" />
                       </button>
-                      <button type="button" className="btn btn-secondary btn-sm" disabled={isBusy} onClick={() => onResetPassword(user)}>
-                        Reset password
-                      </button>
+                      {/* Not for people who sign in with Microsoft only: they have no Talon password. */}
+                      {user.passwordSignIn !== false ? (
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={isBusy} onClick={() => onResetPassword(user)}>
+                          Reset password
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"

@@ -16,6 +16,8 @@ import { SchoolBalanceContext } from "./schoolBalance";
 // and { allJobs: { active, total } }.
 export default function AdminConsole({ authUser, view, sub, onCounts }) {
   const [users, setUsers] = useState([]);
+  // Microsoft sign-in is set up, so only admins get a Talon password.
+  const [passwordsAdminOnly, setPasswordsAdminOnly] = useState(false);
   const [classes, setClasses] = useState([]);
   // The School account's balance: the most an admin control can add.
   const [schoolBalance, setSchoolBalance] = useState(null);
@@ -32,6 +34,7 @@ export default function AdminConsole({ authUser, view, sub, onCounts }) {
           const nextUsers = usersResponse.users || [];
           const nextClasses = classesResponse.classes || [];
           setUsers(nextUsers);
+          setPasswordsAdminOnly(usersResponse.passwordsAdminOnly === true);
           setClasses(nextClasses);
           onCounts?.({
             users: nextUsers.length,
@@ -75,7 +78,7 @@ export default function AdminConsole({ authUser, view, sub, onCounts }) {
     return provide(
       <>
         {errorBanner}
-        <AdminUsersPanel users={users} classes={classes} authUser={authUser} onChanged={reload} tab={sub} />
+        <AdminUsersPanel users={users} classes={classes} authUser={authUser} onChanged={reload} tab={sub} passwordsAdminOnly={passwordsAdminOnly} />
       </>,
     );
   }
@@ -99,7 +102,7 @@ export default function AdminConsole({ authUser, view, sub, onCounts }) {
     return (
       <>
         {errorBanner}
-        <AdminImportPanel onChanged={reload} />
+        <AdminImportPanel onChanged={reload} passwordsAdminOnly={passwordsAdminOnly} />
       </>
     );
   }

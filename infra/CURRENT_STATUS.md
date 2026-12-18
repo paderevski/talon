@@ -435,10 +435,9 @@ fixes only. Items 1 and 2 below describe the current EC2 path.
 
 ## How to use
 
-The site: https://talon.lcps.org (Microsoft sign-in). The Talon password
-form is hidden from the sign-in page once Microsoft sign-in is set up; it is
-at https://talon.lcps.org/?password for admins (break-glass). The server
-still accepts password sign-in; only the page hides it.
+The site: https://talon.lcps.org (Microsoft sign-in). Only admins may sign
+in with a Talon password (break-glass), at https://talon.lcps.org/?password;
+the server refuses everyone else's password (`auth/passwordPolicy.js`).
 
 ```bash
 aws sso login --profile lcps     # when credentials expire (usually daily)
@@ -725,9 +724,14 @@ toward two servers)
    class yet" notice; admins set them up in **Admin -> Not in a class**
    (several at once: class + optional starting budget each, an admin grant;
    `POST /api/admin/classes/:id/students`). Optional
-   `entra_email_domains`. Passwords keep working (admins, break-glass; the
-   sign-in page shows the password form only at `/?password`);
-   Microsoft-only users get no "Change password". Settings: `entra.tf`
+   `entra_email_domains`. Passwords are for admins only once Microsoft is set
+   up (`auth/passwordPolicy.js`; break-glass, the sign-in page shows the
+   form only at `/?password`): the server refuses anyone else's right
+   password like a wrong one (`auth.login_password_not_allowed` in the log),
+   new non-admin users get no password, and Change password / Reset
+   password are refused and hidden for them. Passwords stored before stay
+   but are refused. Local development: `TALON_PASSWORD_SIGN_IN=all` keeps the
+   demo logins (ignored when `NODE_ENV=production`). Settings: `entra.tf`
    (SSM `entra-tenant-id`, `entra-client-id`, `entra-auto-create`,
    `entra-email-domains`; `entra-client-secret` by hand). Logs:
    `auth.login` with `provider=entra`, `auth.entra_refused` (reason),
