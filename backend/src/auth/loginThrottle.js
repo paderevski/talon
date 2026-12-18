@@ -128,6 +128,28 @@ export async function clearPasswordAttempts(username, { pool = getPool() } = {})
   ]);
 }
 
+// Usernames (throttle keys) locked out right now, with when the lockout ends:
+// Map of throttle key -> Date. A name is locked when any of its counters in
+// the current window has reached its limit, so the next attempt would be
+// refused: one address ('login_ip', that address only), every address
+// ('login_user') or changing the password ('password'). A successful attempt
+// clears its counters, so a full counter means a lockout. For the admin user
+// list, which shows Clear lockout only for these.
+export async function currentLockouts({ pool = getPool() } = {}) {
+  const { maxFailures, maxFailuresPerUser, lockSeconds } = throttleSettings();
+  const result = await pool.query(
+    `SELECT username_key,
+            MAX(window_started_at + make_interval(secs => $3::double precision)) AS locked_until
+     FROM login_throttle
+     WHERE window_started_at > now() - make_interval(secs => $3::double precision)
+       AND ((scope IN ('login_ip', 'password') AND attempts >= $1::int)
+            OR (scope = 'login_user' AND attempts >= $2::int))
+     GROUP BY username_key`,
+    [maxFailures, maxFailuresPerUser, lockSeconds],
+  );
+  return new Map(result.rows.map((row) => [row.username_key, row.locked_until]));
+}
+
 // Admin unlock, password reset, db:unlock: every counter for the name.
 export async function clearFailures(username, { pool = getPool() } = {}) {
   await pool.query("DELETE FROM login_throttle WHERE username_key = $1", [

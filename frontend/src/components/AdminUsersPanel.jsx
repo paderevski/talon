@@ -30,6 +30,11 @@ const userTabs = [
   { id: "admins", title: "Admins", kind: "admin" },
 ];
 
+// A lockout's end time, e.g. "3:42 PM" (it lasts minutes, so no date).
+function formatLockTime(value) {
+  return new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 export default function AdminUsersPanel({ users, classes, authUser, onChanged, tab }) {
   const activeTab = userTabs.find((candidate) => candidate.id === tab) || userTabs[0];
   const [form, setForm] = useState(emptyForm);
@@ -275,14 +280,22 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
             <button type="button" className="btn btn-secondary btn-sm" onClick={closeForm}>
               Cancel
             </button>
-            {editing ? (
+            {/* Only while the user is locked out of password sign-in (too many
+                wrong passwords); the server says until when. */}
+            {editing?.lockedUntil ? (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 disabled={isBusy}
-                onClick={() => run(() => unlockAdminUser(editing.id), `Cleared the sign-in lockout for ${editing.username}`)}
+                title={`Locked out of password sign-in until ${formatLockTime(editing.lockedUntil)} after too many wrong passwords. Microsoft sign-in still works.`}
+                onClick={async () => {
+                  const done = await run(() => unlockAdminUser(editing.id), `Cleared the sign-in lockout for ${editing.username}`);
+                  if (done) {
+                    setEditing({ ...editing, lockedUntil: null });
+                  }
+                }}
               >
-                Clear lockout
+                Clear lockout (until {formatLockTime(editing.lockedUntil)})
               </button>
             ) : null}
             {editing?.githubLogin ? (
