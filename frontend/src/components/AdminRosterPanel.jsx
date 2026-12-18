@@ -100,7 +100,7 @@ export default function AdminRosterPanel({ authUser, refreshKey = 0 }) {
                 </div>
                 <div className="form-hint">Teacher: {classItem.teacherFullName}</div>
                 <div className="form-hint mono-sm">{classItem.teacherUsername}</div>
-                <table>
+                <table className="roster-table">
                   <thead>
                     <tr>
                       <th>Student</th>

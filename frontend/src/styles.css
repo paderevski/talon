@@ -1151,6 +1151,16 @@ button.source-placeholder:disabled { color: var(--text-muted); cursor: not-allow
 }
 .stat-row .stat-card-link { padding: 10px 14px; }
 
+/* Overview "Student budgets by class" cards: the table must fit the card
+   at the grid's 300px minimum, so emails may break anywhere, amounts never
+   wrap, and cell padding is tight (none on the outer edges). */
+.results-grid > .result-card { min-width: 0; }
+.roster-table th, .roster-table td { padding: 8px 6px; }
+.roster-table th:first-child, .roster-table td:first-child { padding-left: 0; }
+.roster-table th:last-child, .roster-table td:last-child { padding-right: 0; }
+.results-grid > .result-card .mono-sm { overflow-wrap: anywhere; }
+.roster-table .cell-num { white-space: nowrap; }
+
 /* Overview count cards open the matching Users tab or Classes view. */
 .stat-card-link {
   display: block;
