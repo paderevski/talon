@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import AdminBudgetPanel from "./AdminBudgetPanel";
 import { formatClassName, formatDollars } from "../utils/format";
 import Person from "./Person";
+import RowReveal from "./RowReveal";
 import ToggleLabel from "./ToggleLabel";
 
 // "Ada Lovelace" sorts as "lovelace ada", so lists read alphabetically by last name.
@@ -283,12 +284,15 @@ export default function UserList({
                 </tr>
                 {isEditing ? (
                   <tr className="row-editor">
-                    <td colSpan={columnCount}>{editor}</td>
+                    <td colSpan={columnCount}>
+                      <RowReveal className="row-editor-body">{editor}</RowReveal>
+                    </td>
                   </tr>
                 ) : null}
                 {isBudgetOpen ? (
                   <tr className="row-editor">
                     <td colSpan={columnCount}>
+                      <RowReveal className="row-editor-body">
                       <AdminBudgetPanel
                         key={budgetNotice ? "disable" : "adjust"}
                         user={user}
@@ -298,6 +302,7 @@ export default function UserList({
                           setBudgetUserId(null);
                           setBudgetNotice(null);
                         }} onChanged={onChanged} />
+                      </RowReveal>
                     </td>
                   </tr>
                 ) : null}

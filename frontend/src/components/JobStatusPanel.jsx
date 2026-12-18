@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { getJobFileDownloadUrl } from "../api/client";
 import FocusScrollRegion from "./FocusScrollRegion";
 import JobLog, { DownloadLogLink, JobLogDialog } from "./JobLog";
+import RowReveal from "./RowReveal";
 
 // Under a day: "just now", "12m ago", "5h ago"; older: "Nov 7" ("Nov 7, 2025"
 // in another year). The full date and time is the cell's tooltip.
@@ -399,6 +400,7 @@ export default function JobStatusPanel({
                 {isOpen ? (
                   <tr className="job-detail-row" id={`job-detail-${job.id}`}>
                     <td colSpan={columnCount}>
+                      <RowReveal className="job-detail-body">
                       <JobDetail
                         job={job}
                         result={resultsByJobId.get(job.id)}
@@ -408,6 +410,7 @@ export default function JobStatusPanel({
                         isPoppedOut={poppedOutJobId === job.id}
                         onExpand={() => setPoppedOutJobId(job.id)}
                       />
+                      </RowReveal>
                     </td>
                   </tr>
                 ) : null}

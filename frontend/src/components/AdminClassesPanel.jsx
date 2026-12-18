@@ -10,6 +10,7 @@ import { formatBlock, formatDollars } from "../utils/format";
 import BudgetAdjuster from "./BudgetAdjuster";
 import { schoolAddProps, useSchoolBalance } from "./schoolBalance";
 import Person from "./Person";
+import RowReveal from "./RowReveal";
 import ToggleLabel from "./ToggleLabel";
 
 function MemberAdder({ label, role, candidates, onAdd, disabled }) {
@@ -488,7 +489,9 @@ export default function AdminClassesPanel({ classes, users, onChanged }) {
                   {isOpen ? (
                     <tr className="row-detail">
                       <td colSpan={8}>
-                        <ClassMembers classItem={row.classItem} users={users} run={run} isBusy={isBusy} adjustBudget={adjustBudget} />
+                        <RowReveal className="row-detail-body">
+                          <ClassMembers classItem={row.classItem} users={users} run={run} isBusy={isBusy} adjustBudget={adjustBudget} />
+                        </RowReveal>
                       </td>
                     </tr>
                   ) : null}
