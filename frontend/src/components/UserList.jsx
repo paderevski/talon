@@ -43,6 +43,7 @@ export default function UserList({
   authUser,
   isBusy,
   onAdd,
+  isAdding = false,
   onEdit,
   onResetPassword,
   onToggleStatus,
@@ -173,9 +174,12 @@ export default function UserList({
               {rows.length} of {users.length}
             </span>
           ) : null}
-          <button type="button" className="btn btn-primary" onClick={() => onAdd(kind)}>
-            Add {kind}
-          </button>
+          {/* Hidden while the Add form is open, like Create class. */}
+          {isAdding ? null : (
+            <button type="button" className="btn btn-primary" onClick={() => onAdd(kind)}>
+              Add {kind}
+            </button>
+          )}
         </div>
       </div>
 
@@ -244,7 +248,7 @@ export default function UserList({
                         aria-expanded={isBudgetOpen}
                         onClick={() => toggleBudget(user)}
                       >
-                        Adjust
+                        {isBudgetOpen ? "Close" : "Adjust"}
                       </button>
                     </td>
                   ) : null}

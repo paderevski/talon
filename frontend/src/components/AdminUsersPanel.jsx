@@ -357,6 +357,7 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
     authUser,
     isBusy,
     onAdd: openAdd,
+    isAdding: isFormOpen && !editing,
     onEdit: openEdit,
     onResetPassword,
     onToggleStatus,

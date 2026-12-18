@@ -890,8 +890,8 @@ td:last-child, th:last-child { border-right: none; }
 }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .row-disabled { opacity: 0.55; }
-.budget-cell .btn[aria-expanded="true"],
-.row-actions .btn[aria-expanded="true"] {
+/* A button whose panel is open (it then reads Close): outlined in the accent. */
+.btn-secondary[aria-expanded="true"] {
   border-color: var(--accent);
   color: var(--text-primary);
 }

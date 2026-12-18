@@ -123,8 +123,13 @@ function ClassMembers({ classItem, users, run, isBusy, adjustBudget }) {
           </div>
         ) : null}
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setIsEditing((current) => !current)}>
-            {isEditing ? "Cancel" : "Edit name, block, term"}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={isEditing}
+            onClick={() => setIsEditing((current) => !current)}
+          >
+            {isEditing ? "Close" : "Edit name, block, term"}
           </button>
           <button
             type="button"
