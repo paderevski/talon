@@ -166,6 +166,8 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
       ? editing.poolBalance
       : 0;
 
+  const canRunJobsHelp = "Can run jobs is separate from budget. Blocked users keep their past jobs and results.";
+
   // One form for Add (shown above the list) and Edit (shown under the row).
   const userForm = (
     <form className={`inline-form${editing ? " inline-form-row" : ""}`} ref={formRef} onSubmit={onSubmit}>
@@ -185,8 +187,13 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
               className="form-input"
               value={form.username}
               disabled={Boolean(editing)}
+              title={editing ? "Usernames cannot be changed" : undefined}
               required
               autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              data-form-type="other"
               onChange={(event) => setForm({ ...form, username: event.target.value })}
             />
           </div>
@@ -197,6 +204,11 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
               className="form-input"
               value={form.fullName}
               required
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              data-form-type="other"
               onChange={(event) => setForm({ ...form, fullName: event.target.value })}
             />
           </div>
@@ -207,6 +219,11 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
               className="form-input"
               type="email"
               value={form.email}
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              data-form-type="other"
               onChange={(event) => setForm({ ...form, email: event.target.value })}
             />
           </div>
@@ -227,10 +244,14 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
           </div>
           {editing ? (
             <div className="form-group">
-              <label className="form-label" htmlFor="user-can-run-jobs">Can run jobs</label>
+              <label className="form-label" htmlFor="user-can-run-jobs" title={canRunJobsHelp}>
+                Can run jobs{" "}
+                <span className="info-tip" aria-hidden="true">?</span>
+              </label>
               <select
                 id="user-can-run-jobs"
                 className="form-select"
+                title={canRunJobsHelp}
                 value={canRunJobsChoices.find((choice) => choice.setting === form.canRunJobs).value}
                 onChange={(event) =>
                   setForm({
@@ -283,7 +304,7 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
             {editing && !isDeleting ? (
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-danger btn-sm form-actions-end"
                 disabled={isBusy}
                 title="Only for accounts created by mistake and never used. Otherwise disable the account."
                 onClick={() => setIsDeleting(true)}
@@ -292,20 +313,24 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
               </button>
             ) : null}
             {editing && isDeleting ? (
-              <>
+              <span className="delete-confirm form-actions-end">
                 <label className="form-hint" htmlFor="user-delete-confirm">
                   Deleting is permanent and only works for accounts that were never used. Type {editing.username} to confirm:
                 </label>
                 <input
                   id="user-delete-confirm"
-                  className="form-input"
+                  className="form-input delete-confirm-input"
                   value={deleteName}
                   autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
+                  data-form-type="other"
                   onChange={(event) => setDeleteName(event.target.value)}
                 />
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-danger btn-sm"
                   disabled={isBusy || deleteName !== editing.username}
                   onClick={async () => {
                     const done = await run(() => deleteAdminUser(editing.id), `Deleted ${editing.username}`);
@@ -319,15 +344,9 @@ export default function AdminUsersPanel({ users, classes, authUser, onChanged, t
                 >
                   Delete permanently
                 </button>
-              </>
-            ) : null}
-            {editing ? (
-              <span className="form-hint form-actions-note">
-                Can run jobs is separate from budget. Blocked users keep their past jobs and results.
               </span>
-            ) : (
-              <span className="form-hint">A random password is generated and shown once.</span>
-            )}
+            ) : null}
+            {editing ? null : <span className="form-hint">A random password is generated and shown once.</span>}
           </div>
     </form>
   );

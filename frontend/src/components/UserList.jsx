@@ -259,7 +259,7 @@ export default function UserList({
                         aria-expanded={Boolean(isEditing)}
                         onClick={() => onEdit(user)}
                       >
-                        Edit
+                        {isEditing ? "Close" : "Edit"}
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" disabled={isBusy} onClick={() => onResetPassword(user)}>
                         Reset password
