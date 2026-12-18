@@ -21,6 +21,7 @@ import {
 } from "../services/management.js";
 import { importRoster } from "../services/rosterImport.js";
 import { passwordsAdminOnly } from "../auth/passwordPolicy.js";
+import { dismissEntraLinkRequest, linkEntraRequest, listEntraLinkRequests } from "../services/entraSignIn.js";
 import { getConnectionRegistry } from "../connections/registry.js";
 import { log } from "../utils/log.js";
 
@@ -74,7 +75,14 @@ router.get("/roster", async (_req, res) => {
 router.get("/users", handle(async (_req, res) => {
   // passwordsAdminOnly: Microsoft sign-in is set up, so only admins get a
   // Talon password (auth/passwordPolicy.js); the Add user form says so.
-  return res.json({ ok: true, users: await listUsers(), passwordsAdminOnly: await passwordsAdminOnly() });
+  // linkRequests: Microsoft sign-ins that matched a staff account and wait
+  // for an admin to link them (Not in a class).
+  return res.json({
+    ok: true,
+    users: await listUsers(),
+    passwordsAdminOnly: await passwordsAdminOnly(),
+    linkRequests: await listEntraLinkRequests(),
+  });
 }));
 
 // The generated password is in the response once and is not stored anywhere readable.
@@ -97,6 +105,30 @@ router.delete("/users/:userId", handle(async (req, res) => {
 router.post("/users/:userId/reset-password", handle(async (req, res) => {
   const keepSid = req.params.userId === req.user.id ? req.sessionID : "";
   return res.json({ ok: true, ...(await resetPassword(req.params.userId, keepSid)) });
+}));
+
+// Links a waiting Microsoft sign-in (linkRequests) to the account it matched.
+router.post("/link-requests/:oid/link", handle(async (req, res) => {
+  const linked = await linkEntraRequest(String(req.params.oid));
+  log.info(`admin ${req.user.username} linked a Microsoft account to ${linked.username}`, {
+    event: "admin.entra_linked",
+    userId: req.user.id,
+    linkedUsername: linked.username,
+    oid: linked.oid,
+  });
+  return res.json({ ok: true, ...linked });
+}));
+
+router.delete("/link-requests/:oid", handle(async (req, res) => {
+  if (!(await dismissEntraLinkRequest(String(req.params.oid)))) {
+    return res.status(404).json({ message: "No such sign-in request" });
+  }
+  log.info(`admin ${req.user.username} dismissed a Microsoft sign-in request`, {
+    event: "admin.entra_link_dismissed",
+    userId: req.user.id,
+    oid: String(req.params.oid),
+  });
+  return res.json({ ok: true });
 }));
 
 router.post("/users/:userId/unlock", handle(async (req, res) => {

@@ -220,6 +220,40 @@ export async function run({ baseUrl }) {
     ));
     assert(staffLinks.rows[0].n === 0, "no staff account linked automatically");
 
+    // Each refused staff sign-in waits for an admin (Not in a class), with
+    // Microsoft's verified email and name; signing in again counts, not adds.
+    await expectRefused(base, fake, "link-by-admin", { oid: oid(21), email: `boss@${domain}`, name: "The Boss" });
+    const adminJar = createCookieJar();
+    assert((await login(adminJar, base, "admin", "admin123")).ok, "admin signs in");
+    const waiting = async (jar = adminJar) => {
+      const response = await jar.fetch(`${base}/api/admin/users`);
+      return response.ok ? (await response.json()).linkRequests : { status: response.status };
+    };
+    let requests = await waiting();
+    assert(requests.length === 4, `4 waiting sign-ins, got ${JSON.stringify(requests)}`);
+    const boss = requests.find((request) => request.oid === oid(21));
+    assert(boss.attempts === 2 && boss.name === "The Boss" && boss.email === `boss@${domain}`, `boss request ${JSON.stringify(boss)}`);
+    assert(boss.user.username === "entra.admin" && boss.user.roles.includes("admin"), `boss matched ${JSON.stringify(boss.user)}`);
+
+    // Only admins see or act on them (the student signed in with Microsoft above).
+    assert((await waiting(student.jar)).status === 403, "a student cannot list requests");
+    const studentLink = await student.jar.fetch(`${base}/api/admin/link-requests/${oid(21)}/link`, { method: "POST" });
+    assert(studentLink.status === 403, `a student cannot link: ${studentLink.status}`);
+
+    // Dismiss one; linking an unknown request is a 404.
+    const dismissed = await adminJar.fetch(`${base}/api/admin/link-requests/${oid(23)}`, { method: "DELETE" });
+    assert(dismissed.ok, `dismiss ${dismissed.status}`);
+    assert((await adminJar.fetch(`${base}/api/admin/link-requests/${oid(23)}`, { method: "DELETE" })).status === 404, "dismiss twice: 404");
+    assert((await adminJar.fetch(`${base}/api/admin/link-requests/${oid(99)}/link`, { method: "POST" })).status === 404, "link unknown: 404");
+
+    // Link the admin's request: Microsoft sign-in then works, the request goes.
+    const linkBoss = await adminJar.fetch(`${base}/api/admin/link-requests/${oid(21)}/link`, { method: "POST" });
+    assert(linkBoss.ok, `link ${linkBoss.status}`);
+    const bossIn = await microsoftSignIn(base, fake, { oid: oid(21), email: `boss@${domain}` });
+    assert(bossIn.location === "/" && (await me(bossIn.jar, base))?.username === "entra.admin", "linked admin signs in with Microsoft");
+    requests = await waiting();
+    assert(requests.length === 2 && !requests.some((request) => [oid(21), oid(23)].includes(request.oid)), `left: ${JSON.stringify(requests.map((r) => r.oid))}`);
+
     // An admin links the teacher with the script; then Microsoft sign-in
     // works and keeps their roles.
     const bad = await linkEntra("--username", "entra.teacher", "--oid", "not-a-guid");
@@ -228,6 +262,8 @@ export async function run({ baseUrl }) {
     assert(!taken.ok && /already linked to 'entra.student'/.test(taken.output), `link script refuses a used object id: ${taken.output}`);
     const linked = await linkEntra("--username", "entra.teacher", "--oid", oid(1).toUpperCase());
     assert(linked.ok && /Linked Microsoft account/.test(linked.output), `link script: ${linked.output}`);
+    // Linked by the script instead: its request no longer shows.
+    assert(!(await waiting()).some((request) => request.oid === oid(1)), "a request linked by the script is not listed");
     const twice = await linkEntra("--username", "entra.teacher", "--oid", oid(24));
     assert(!twice.ok && /--unlink first/.test(twice.output), `link script refuses a second Microsoft account: ${twice.output}`);
     const first = await microsoftSignIn(base, fake, { oid: oid(1), email: undefined, xms_edov: undefined, name: "Teacher One" });

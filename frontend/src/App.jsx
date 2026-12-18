@@ -209,7 +209,7 @@ const signInMessages = {
   ambiguous: "More than one Talon account uses your email address. Ask an admin to fix it.",
   domain: "Sign in with your school Microsoft account.",
   "no-email": "Microsoft did not send a verified school email address for your account. Ask an admin.",
-  "link-by-admin": "Staff accounts are connected to Microsoft by an admin. Ask an admin to link your account.",
+  "link-by-admin": "Your Microsoft sign-in worked. An admin now needs to confirm it belongs to your Talon account; they can see your request. Sign in again once they have.",
   retry: "Sign-in was interrupted. Please try again.",
   failed: "Microsoft sign-in did not work. Try again, and ask an admin if it keeps happening.",
 };

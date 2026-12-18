@@ -1,10 +1,47 @@
 # Talon infra - current status
 
-_Last updated: 2026-12-18 (UI polish and a Microsoft-only sign-in page deployed with `main` at `dfaf70f`, PR #76, no migrations). Before that 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy) and 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
+_Last updated: 2026-12-18 (passwords admins-only and the lockout status deployed with `main` at `6a8fa40`, PRs #77-#79, no migrations; Microsoft link requests and a script to drop non-admin passwords on a branch, migration 019, not deployed). Earlier the same day: UI polish and a Microsoft-only sign-in page deployed with `main` at `dfaf70f`, PR #76, no migrations. Before that 2026-11-30 (open items: Entra access now limited to an assigned list and the unexpected user explained; WAF count-mode findings, no deploy) and 2026-11-27 (UI theme and the jobs view rework deployed with `main` at `8934132`, no migrations; avatars deployed 2026-11-25 with `fcd1192`, migration 018 on RDS; money model, UI pass and admin budget panel deployed earlier with `0d7d53d`, migration 017; nav grouped by role and a per-user job-running setting deployed earlier the same day; stale items across this file corrected the same day). Earlier updates: "Latest (2026-11-24)" below, the "Next up" items, and "History" at the end. The account-level items in "Gaps to production" were last reviewed 2026-10-25, with corrections through 2026-11-25._
 Account IDs, instance ID, and IPs are in `CURRENT_STATUS.local.md`
 (gitignored). Architecture doc: `docs/talon-architecture-summary-v8.docx`
 (local, gitignored; 2026-11-05, describes the system as built, with where
 it differs from v7 and a short what-comes-next; v7 kept for history).
+
+## Latest (2026-12-18, later)
+
+Servers run `main` at `6a8fa40` (PRs #77-#79), deployed 2026-12-18 with
+`deploy.sh main`; no migrations (RDS stays at 018).
+
+- **Passwords are admins only** (#79) whenever Microsoft sign-in is set up
+  (`backend/src/auth/passwordPolicy.js`). A non-admin with the right
+  password gets the same 401 as a wrong one, and the attempt counts toward
+  the lockout. New non-admin users get no password; reset refuses them; the
+  password UI is hidden for them. `TALON_PASSWORD_SIGN_IN=all` in a local
+  `backend/.env` keeps the demo logins working; it is ignored when
+  `NODE_ENV=production` (the servers set it). This replaces the note below
+  that the server still accepted every password.
+- **Lockout status** (#78): Users shows "Locked until ..." from
+  `login_throttle`, and Unlock clears it at once.
+- **Staff linking:** a teacher whose Microsoft sign-in matches an unlinked
+  Talon account is refused with `link-by-admin` (an address can be
+  reassigned; the Microsoft object id is the identity). One such teacher
+  was linked 2026-12-18 with `db:link-entra`, by the object id from the
+  backend log.
+
+On branch `drop-non-admin-passwords` (PR open, not deployed; needs
+migration 019, so deploy without `--no-migrate`):
+
+- **Link requests** (migration 019, `entra_link_requests`): that refused
+  staff sign-in now records a request (object id, Microsoft name and email,
+  matched Talon account, attempts) and tells the person an admin can see
+  it. Admins find them under **Not in a class > Waiting for an admin** with
+  Link (adds the Microsoft identity) and Dismiss. Requests for an account
+  or object id that is already linked are not listed.
+- **`npm run db:drop-non-admin-passwords --workspace backend`**: dry run
+  lists the non-admin accounts that still have a password and flags staff
+  not linked to Microsoft; `-- --yes` deletes those passwords in one
+  transaction. On RDS run it with `db-run.sh`. Dry run 2026-12-18: 4
+  teachers, none linked yet, so nothing deleted. Plan: deploy, the teachers
+  sign in with Microsoft, an admin links them, then run it with `--yes`.
 
 ## Latest (2026-12-18)
 
